@@ -1,6 +1,6 @@
 # Infraestructura local
 
-Requisito: los repos `b2b-auth`, `b2b-pim`, `b2b-bff`, `b2b-oms` y `app-web` junto a `infra/`.
+Requisito: los repos `b2b-auth`, `b2b-cct`, `b2b-pim`, `b2b-bff`, `b2b-oms` y `app-web` junto a `infra/`.
 
     cp .env.example .env      # completar las contraseñas
     ../b2b-auth/dev-keys.sh   # clave de firma, una sola vez
@@ -18,12 +18,12 @@ La web queda en http://localhost:5173.
     docker compose --profile app logs -f
     docker compose --profile app down
 
-La web queda en http://localhost:8088. Solo ella publica un puerto; `bff`, `auth`, `pim` y `oms` quedan en la red interna.
+La web queda en http://localhost:8088. Solo ella publica un puerto; `bff`, `auth`, `pim`, `oms` y `cct` quedan en la red interna.
 Si tu usuario no es el 1000, define `APP_UID` y `APP_GID` en `.env`.
 
-Base `colima`, con un usuario y un esquema por servicio: `bff`, `pim`, `oms` y `auth`.
-En una base creada antes de `b2b-auth`, `make infra-up` o `make run-all` (desde la raíz) crean su usuario
-y esquema sin borrar datos.
+Base `colima`, con un usuario y un esquema por servicio: `bff`, `pim`, `oms`, `auth` y `cct`.
+En una base creada antes de `b2b-auth` o `b2b-cct`, `make infra-up` o `make run-all` (desde la raíz) crean
+sus usuarios y esquemas sin borrar datos.
 
 En modo desarrollo, `b2b-auth` debe estar corriendo (`make run` en su carpeta): sin él no hay login
 ni llamadas entre servicios.
@@ -34,7 +34,8 @@ En modo desarrollo, para cargar las imágenes demo arranca `pim` con `PIM_STORAG
 `docker compose down -v` también borra los archivos.
 
 `b2b-kafka` (Kafka 4.2.2 en modo KRaft, `localhost:9092`; entre contenedores `b2b-kafka:19092`) crea los topics
-`oms.order-commands`, `oms.order-replies` y `oms.order-commands.dlt`. Para ver mensajes: `make kafka-ui` desde la raíz,
+`oms.order-commands`, `oms.order-replies`, `oms.order-events` y los `.dlt` de comandos y eventos. Si agregas un
+topic, recrea el contenedor (`make stop-all` y `make run-all`). Para ver mensajes: `make kafka-ui` desde la raíz,
 en http://localhost:8090.
 
 El script `db/init.sh` solo corre con el volumen vacío. Para recrear la base,

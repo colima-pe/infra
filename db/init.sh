@@ -16,4 +16,4 @@ CREATE SCHEMA pim AUTHORIZATION pim;
 CREATE SCHEMA oms AUTHORIZATION oms;
 SQL
 
-sh /opt/colima/add-auth.sh
+sh /opt/colima/add-schemas.sh

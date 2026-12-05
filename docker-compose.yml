@@ -11,12 +11,13 @@ services:
       PIM_DB_PASSWORD: ${PIM_DB_PASSWORD:?missing in .env}
       OMS_DB_PASSWORD: ${OMS_DB_PASSWORD:?missing in .env}
       AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?missing in .env}
+      CCT_DB_PASSWORD: ${CCT_DB_PASSWORD:?missing in .env}
     ports:
       - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - db-data:/var/lib/postgresql
       - ./db/init.sh:/docker-entrypoint-initdb.d/init.sh:ro,z
-      - ./db/add-auth.sh:/opt/colima/add-auth.sh:ro,z
+      - ./db/add-schemas.sh:/opt/colima/add-schemas.sh:ro,z
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d colima"]
       interval: 5s
@@ -171,6 +172,32 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8082/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  b2b-cct:
+    profiles: [app]
+    build: ../b2b-cct
+    image: colima/b2b-cct:${CCT_TAG:-local}
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://b2b-db:5432/colima
+      CCT_DB_PASSWORD: ${CCT_DB_PASSWORD:?missing in .env}
+      KAFKA_BOOTSTRAP_SERVERS: b2b-kafka:19092
+      AUTH_BASE_URL: http://b2b-auth:8083
+      SPRINGDOC_API_DOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "false"
+    depends_on:
+      b2b-auth:
+        condition: service_healthy
+      b2b-db:
+        condition: service_healthy
+      b2b-kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8084/actuator/health"]
       interval: 5s
       timeout: 3s
       retries: 30

@@ -3,9 +3,7 @@
 Requisito: los repos `b2b-auth`, `b2b-pim`, `b2b-bff`, `b2b-oms` y `app-web` junto a `infra/`.
 
     cp .env.example .env      # completar las contraseñas
-    ../b2b-bff/dev-keys.sh    # claves de desarrollo, una sola vez
-    ../b2b-oms/dev-keys.sh
-    ../b2b-auth/dev-keys.sh
+    ../b2b-auth/dev-keys.sh   # clave de firma, una sola vez
 
 ## Modo desarrollo: solo la base en Docker
 
@@ -27,7 +25,8 @@ Base `colima`, con un usuario y un esquema por servicio: `bff`, `pim`, `oms` y `
 En una base creada antes de `b2b-auth`, `make infra-up` o `make run-all` (desde la raíz) crean su usuario
 y esquema sin borrar datos.
 
-Para el login en modo desarrollo, `b2b-auth` debe estar corriendo (`make run` en su carpeta).
+En modo desarrollo, `b2b-auth` debe estar corriendo (`make run` en su carpeta): sin él no hay login
+ni llamadas entre servicios.
 
 `b2b-storage` (SeaweedFS, API S3 en el puerto 8333) arranca junto con la base y crea el bucket
 `colima-public`. En `.env` completa `PIM_STORAGE_SECRET_KEY` (por ejemplo, con `openssl rand -hex 24`).

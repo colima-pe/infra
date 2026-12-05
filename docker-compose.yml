@@ -125,18 +125,16 @@ services:
       SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_URL: jdbc:postgresql://b2b-db:5432/colima
       PIM_DB_PASSWORD: ${PIM_DB_PASSWORD:?missing in .env}
-      BFF_PUBLIC_KEY_LOCATION: file:/run/keys/b2b-bff.pub.pem
-      OMS_PUBLIC_KEY_LOCATION: file:/run/keys/b2b-oms.pub.pem
+      AUTH_BASE_URL: http://b2b-auth:8083
       SPRINGDOC_API_DOCS_ENABLED: "false"
       SPRINGDOC_SWAGGER_UI_ENABLED: "false"
       PIM_STORAGE_ENDPOINT: http://b2b-storage:8333
       PIM_STORAGE_ACCESS_KEY: ${PIM_STORAGE_ACCESS_KEY:?missing in .env}
       PIM_STORAGE_SECRET_KEY: ${PIM_STORAGE_SECRET_KEY:?missing in .env}
       PIM_STORAGE_SEED_DEMO: "true"
-    volumes:
-      - ${KEYS_DIR:-../b2b-bff/keys}/b2b-bff.pub.pem:/run/keys/b2b-bff.pub.pem:ro,z
-      - ${OMS_KEYS_DIR:-../b2b-oms/keys}/b2b-oms.pub.pem:/run/keys/b2b-oms.pub.pem:ro,z
     depends_on:
+      b2b-auth:
+        condition: service_healthy
       b2b-db:
         condition: service_healthy
       b2b-storage:
@@ -152,22 +150,19 @@ services:
     build: ../b2b-oms
     image: colima/b2b-oms:${OMS_TAG:-local}
     restart: unless-stopped
-    # Must match the owner of the private key
-    user: "${APP_UID:-1000}:${APP_GID:-1000}"
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_URL: jdbc:postgresql://b2b-db:5432/colima
       OMS_DB_PASSWORD: ${OMS_DB_PASSWORD:?missing in .env}
       KAFKA_BOOTSTRAP_SERVERS: b2b-kafka:19092
       PIM_BASE_URL: http://b2b-pim:8081
-      BFF_PUBLIC_KEY_LOCATION: file:/run/keys/b2b-bff.pub.pem
-      OMS_PRIVATE_KEY_LOCATION: file:/run/keys/b2b-oms.key.pem
+      AUTH_BASE_URL: http://b2b-auth:8083
+      B2B_OMS_CLIENT_SECRET: ${B2B_OMS_CLIENT_SECRET:?missing in .env}
       SPRINGDOC_API_DOCS_ENABLED: "false"
       SPRINGDOC_SWAGGER_UI_ENABLED: "false"
-    volumes:
-      - ${OMS_KEYS_DIR:-../b2b-oms/keys}/b2b-oms.key.pem:/run/keys/b2b-oms.key.pem:ro,z
-      - ${KEYS_DIR:-../b2b-bff/keys}/b2b-bff.pub.pem:/run/keys/b2b-bff.pub.pem:ro,z
     depends_on:
+      b2b-auth:
+        condition: service_healthy
       b2b-db:
         condition: service_healthy
       b2b-kafka:
@@ -185,8 +180,6 @@ services:
     build: ../b2b-bff
     image: colima/b2b-bff:${BFF_TAG:-local}
     restart: unless-stopped
-    # Must match the owner of the private keys
-    user: "${APP_UID:-1000}:${APP_GID:-1000}"
     environment:
       SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_URL: jdbc:postgresql://b2b-db:5432/colima
@@ -196,9 +189,6 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: b2b-kafka:19092
       AUTH_BASE_URL: http://b2b-auth:8083
       B2B_BFF_CLIENT_SECRET: ${B2B_BFF_CLIENT_SECRET:?missing in .env}
-      BFF_PRIVATE_KEY_LOCATION: file:/run/keys/b2b-bff.key.pem
-    volumes:
-      - ${KEYS_DIR:-../b2b-bff/keys}:/run/keys:ro,z
     depends_on:
       b2b-db:
         condition: service_healthy

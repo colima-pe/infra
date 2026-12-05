@@ -10,11 +10,13 @@ services:
       BFF_DB_PASSWORD: ${BFF_DB_PASSWORD:?missing in .env}
       PIM_DB_PASSWORD: ${PIM_DB_PASSWORD:?missing in .env}
       OMS_DB_PASSWORD: ${OMS_DB_PASSWORD:?missing in .env}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?missing in .env}
     ports:
       - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - db-data:/var/lib/postgresql
       - ./db/init.sh:/docker-entrypoint-initdb.d/init.sh:ro,z
+      - ./db/add-auth.sh:/opt/colima/add-auth.sh:ro,z
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d colima"]
       interval: 5s
@@ -87,6 +89,32 @@ services:
     depends_on:
       b2b-kafka:
         condition: service_healthy
+
+  b2b-auth:
+    profiles: [app]
+    build: ../b2b-auth
+    image: colima/b2b-auth:${AUTH_TAG:-local}
+    restart: unless-stopped
+    # Must match the owner of the private key
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    environment:
+      AUTH_DB_HOST: b2b-db
+      DB_PORT: "5432"
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?missing in .env}
+      B2B_BFF_CLIENT_SECRET: ${B2B_BFF_CLIENT_SECRET:?missing in .env}
+      B2B_OMS_CLIENT_SECRET: ${B2B_OMS_CLIENT_SECRET:?missing in .env}
+      AUTH_PRIVATE_KEY_LOCATION: /run/keys/b2b-auth.key.pem
+      AUTH_DOCS_ENABLED: "false"
+    volumes:
+      - ${AUTH_KEYS_DIR:-../b2b-auth/keys}/b2b-auth.key.pem:/run/keys/b2b-auth.key.pem:ro,z
+    depends_on:
+      b2b-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8083/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
 
   b2b-pim:
     profiles: [app]
@@ -166,13 +194,15 @@ services:
       PIM_BASE_URL: http://b2b-pim:8081
       OMS_BASE_URL: http://b2b-oms:8082
       KAFKA_BOOTSTRAP_SERVERS: b2b-kafka:19092
+      AUTH_BASE_URL: http://b2b-auth:8083
+      B2B_BFF_CLIENT_SECRET: ${B2B_BFF_CLIENT_SECRET:?missing in .env}
       BFF_PRIVATE_KEY_LOCATION: file:/run/keys/b2b-bff.key.pem
-      BFF_USER_PRIVATE_KEY_LOCATION: file:/run/keys/user.key.pem
-      BFF_USER_PUBLIC_KEY_LOCATION: file:/run/keys/user.pub.pem
     volumes:
       - ${KEYS_DIR:-../b2b-bff/keys}:/run/keys:ro,z
     depends_on:
       b2b-db:
+        condition: service_healthy
+      b2b-auth:
         condition: service_healthy
       b2b-pim:
         condition: service_healthy

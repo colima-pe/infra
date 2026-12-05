@@ -1,10 +1,11 @@
 # Infraestructura local
 
-Requisito: los repos `b2b-pim`, `b2b-bff`, `b2b-oms` y `app-web` junto a `infra/`.
+Requisito: los repos `b2b-auth`, `b2b-pim`, `b2b-bff`, `b2b-oms` y `app-web` junto a `infra/`.
 
     cp .env.example .env      # completar las contraseñas
     ../b2b-bff/dev-keys.sh    # claves de desarrollo, una sola vez
     ../b2b-oms/dev-keys.sh
+    ../b2b-auth/dev-keys.sh
 
 ## Modo desarrollo: solo la base en Docker
 
@@ -19,10 +20,14 @@ La web queda en http://localhost:5173.
     docker compose --profile app logs -f
     docker compose --profile app down
 
-La web queda en http://localhost:8088. Solo ella publica un puerto; `bff`, `pim` y `oms` quedan en la red interna.
+La web queda en http://localhost:8088. Solo ella publica un puerto; `bff`, `auth`, `pim` y `oms` quedan en la red interna.
 Si tu usuario no es el 1000, define `APP_UID` y `APP_GID` en `.env`.
 
-Base `colima`, con un usuario y un esquema por servicio: `bff`, `pim` y `oms`.
+Base `colima`, con un usuario y un esquema por servicio: `bff`, `pim`, `oms` y `auth`.
+En una base creada antes de `b2b-auth`, `make infra-up` o `make run-all` (desde la raíz) crean su usuario
+y esquema sin borrar datos.
+
+Para el login en modo desarrollo, `b2b-auth` debe estar corriendo (`make run` en su carpeta).
 
 `b2b-storage` (SeaweedFS, API S3 en el puerto 8333) arranca junto con la base y crea el bucket
 `colima-public`. En `.env` completa `PIM_STORAGE_SECRET_KEY` (por ejemplo, con `openssl rand -hex 24`).

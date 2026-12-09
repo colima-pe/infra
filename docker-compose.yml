@@ -1,9 +1,16 @@
 name: colima
 
+# Small JVMs so the whole stack fits in a 4 GB server
+x-java-options: &java-options >-
+  -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xms32m -Xmx160m
+  -XX:ReservedCodeCacheSize=64m -Xss512k -XX:+ExitOnOutOfMemoryError
+
 services:
   b2b-db:
     image: postgres:18-alpine
     restart: unless-stopped
+    mem_limit: 256m
+    command: postgres -c shared_buffers=64MB -c max_connections=60
     environment:
       POSTGRES_DB: colima
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing in .env}
@@ -27,10 +34,12 @@ services:
   b2b-storage:
     image: chrislusf/seaweedfs:4.56
     restart: unless-stopped
+    mem_limit: 320m
     entrypoint: ["/bin/sh", "/opt/storage/start.sh"]
     environment:
       PIM_STORAGE_ACCESS_KEY: ${PIM_STORAGE_ACCESS_KEY:?missing in .env}
       PIM_STORAGE_SECRET_KEY: ${PIM_STORAGE_SECRET_KEY:?missing in .env}
+      GOMEMLIMIT: 128MiB
     ports:
       - "127.0.0.1:${STORAGE_PORT:-8333}:8333"
     volumes:
@@ -46,6 +55,7 @@ services:
   b2b-kafka:
     image: apache/kafka:4.2.2
     restart: unless-stopped
+    mem_limit: 600m
     entrypoint: ["/bin/sh", "/opt/colima/start.sh"]
     environment:
       CLUSTER_ID: Y29saW1hLWxvY2FsLWthZg
@@ -65,7 +75,17 @@ services:
       KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       KAFKA_LOG_DIRS: /var/lib/kafka/data
-      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+      # Tuned for little traffic on one node
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx256m
+      KAFKA_JVM_PERFORMANCE_OPTS: >-
+        -server -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=64m
+        -Xss512k -XX:+ExitOnOutOfMemoryError -Djava.awt.headless=true
+      KAFKA_LOG_CLEANER_DEDUPE_BUFFER_SIZE: 16777216
+      KAFKA_NUM_NETWORK_THREADS: 2
+      KAFKA_NUM_IO_THREADS: 2
+      # Only apply to a new volume
+      KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS: 3
+      KAFKA_TRANSACTION_STATE_LOG_NUM_PARTITIONS: 3
     ports:
       - "127.0.0.1:${KAFKA_PORT:-9092}:9092"
     volumes:
@@ -93,6 +113,7 @@ services:
 
   b2b-auth:
     profiles: [app]
+    mem_limit: 128m
     build: ../b2b-auth
     image: colima/b2b-auth:${AUTH_TAG:-local}
     restart: unless-stopped
@@ -119,10 +140,13 @@ services:
 
   b2b-pim:
     profiles: [app]
+    mem_limit: 384m
     build: ../b2b-pim
     image: colima/b2b-pim:${PIM_TAG:-local}
     restart: unless-stopped
     environment:
+      JAVA_TOOL_OPTIONS: *java-options
+      SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE: 5
       SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_URL: jdbc:postgresql://b2b-db:5432/colima
       PIM_DB_PASSWORD: ${PIM_DB_PASSWORD:?missing in .env}
@@ -148,10 +172,13 @@ services:
 
   b2b-oms:
     profiles: [app]
+    mem_limit: 384m
     build: ../b2b-oms
     image: colima/b2b-oms:${OMS_TAG:-local}
     restart: unless-stopped
     environment:
+      JAVA_TOOL_OPTIONS: *java-options
+      SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE: 5
       SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_URL: jdbc:postgresql://b2b-db:5432/colima
       OMS_DB_PASSWORD: ${OMS_DB_PASSWORD:?missing in .env}
@@ -178,10 +205,13 @@ services:
 
   b2b-cct:
     profiles: [app]
+    mem_limit: 384m
     build: ../b2b-cct
     image: colima/b2b-cct:${CCT_TAG:-local}
     restart: unless-stopped
     environment:
+      JAVA_TOOL_OPTIONS: *java-options
+      SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE: 5
       SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_URL: jdbc:postgresql://b2b-db:5432/colima
       CCT_DB_PASSWORD: ${CCT_DB_PASSWORD:?missing in .env}
@@ -204,10 +234,13 @@ services:
 
   b2b-bff:
     profiles: [app]
+    mem_limit: 384m
     build: ../b2b-bff
     image: colima/b2b-bff:${BFF_TAG:-local}
     restart: unless-stopped
     environment:
+      JAVA_TOOL_OPTIONS: *java-options
+      SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE: 5
       SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_URL: jdbc:postgresql://b2b-db:5432/colima
       BFF_DB_PASSWORD: ${BFF_DB_PASSWORD:?missing in .env}
@@ -236,6 +269,7 @@ services:
 
   app-web:
     profiles: [app]
+    mem_limit: 64m
     build: ../app-web
     image: colima/app-web:${WEB_TAG:-local}
     restart: unless-stopped

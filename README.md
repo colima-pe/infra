@@ -18,6 +18,9 @@ La web queda en http://localhost:5173.
     docker compose --profile app logs -f
     docker compose --profile app down
 
+Cada contenedor tiene un límite de memoria (`mem_limit`) y las JVM usan poco heap, para que todo quepa en un
+servidor de 4 GB. Si un servicio se reinicia por falta de memoria, sube su límite en `docker-compose.yml`.
+
 La web queda en http://localhost:8088. Solo ella publica un puerto; `bff`, `auth`, `pim`, `oms` y `cct` quedan en la red interna.
 Si tu usuario no es el 1000, define `APP_UID` y `APP_GID` en `.env`.
 

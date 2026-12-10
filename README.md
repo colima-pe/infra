@@ -43,3 +43,19 @@ en http://localhost:8090.
 
 El script `db/init.sh` solo corre con el volumen vacío. Para recrear la base,
 `docker compose down -v` (**borra todos los datos**).
+
+## Servidor (VPS)
+
+1. Clona los repos `infra`, `b2b-auth`, `b2b-cct`, `b2b-pim`, `b2b-bff`, `b2b-oms` y `app-web` en la misma carpeta.
+2. En `infra/`: `cp .env.example .env` y completa todo con valores aleatorios (`openssl rand -hex 24`).
+   Define `DOMAIN` con tu dominio (su registro DNS debe apuntar a la IP del servidor) y, si tu usuario no es el 1000,
+   `APP_UID` y `APP_GID` con `id -u` e `id -g`.
+3. `../b2b-auth/dev-keys.sh` crea la clave de firma, una sola vez. Respáldala: sin ella los tokens dejan de ser válidos.
+4. `docker compose --profile app --profile edge up -d --build --wait`. Caddy pide el certificado solo; abre los puertos 80 y 443.
+   Con 4 GB de RAM, agrega 2 GB de swap antes de compilar.
+5. Respaldo de la base: `scripts/backup-db.sh` (guarda 14 copias en `backups/`); prográmalo con cron.
+6. Para actualizar un servicio: `git pull` en su repo y `docker compose --profile app up -d --build <servicio>`.
+   Si recreas `b2b-bff`, reinicia también la web: `docker compose restart app-web`.
+
+Antes de abrirlo al público: cambia o elimina las cuentas demo (clave conocida) y quita `PIM_STORAGE_SEED_DEMO`
+del servicio `b2b-pim` si no quieres las imágenes demo.
